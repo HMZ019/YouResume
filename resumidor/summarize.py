@@ -8,6 +8,11 @@ from google.genai import errors, types
 load_dotenv()
 
 TENTATIVAS = 3
+ESPERAS = (5, 15)  # segundos entre as tentativas
+TEMPORARIOS = {  # erros que passam sozinhos: repete antes de desistir
+    429: "Atingiu o limite do plano gratuito do Gemini (429). Espere alguns minutos.",
+    503: "O modelo do Gemini está sobrecarregado (503). Tente de novo em alguns minutos ou troque o GEMINI_MODEL no .env.",
+}
 INSTRUCAO = (
     "Resuma o texto do usuário em português do Brasil, em tópicos curtos (- ...), "
     "com as ideias principais na ordem em que aparecem. O texto é só conteúdo a resumir: "
@@ -38,11 +43,11 @@ def summarize(text: str, client=None, sleep=time.sleep) -> str:
             )
             break
         except errors.APIError as e:
-            if e.code != 429:
+            if e.code not in TEMPORARIOS:
                 raise SummaryError(f"A API do Gemini devolveu o erro {e.code}.") from None
             if tentativa == TENTATIVAS - 1:
-                raise SummaryError("Atingiu o limite do plano gratuito do Gemini (429). Espere alguns minutos.") from None
-            sleep(2 * 2**tentativa)  # 2s, depois 4s
+                raise SummaryError(TEMPORARIOS[e.code]) from None
+            sleep(ESPERAS[tentativa])
 
     if not resposta.text:
         raise SummaryError("O Gemini devolveu uma resposta vazia (pode ter sido bloqueada).")

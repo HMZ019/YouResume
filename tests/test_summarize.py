@@ -59,6 +59,21 @@ def test_desiste_depois_de_3_tentativas_no_429():
     assert len(client.calls) == 3
 
 
+def test_tenta_de_novo_no_erro_503_com_esperas_longas():
+    client = FakeClient([api_error(503), api_error(503), "ok"])
+    esperas = []
+    assert summarize("t", client, sleep=esperas.append) == "ok"
+    assert len(client.calls) == 3
+    assert esperas == [5, 15]
+
+
+def test_desiste_no_503_com_mensagem_de_sobrecarga():
+    client = FakeClient([api_error(503)] * 3)
+    with pytest.raises(SummaryError, match="sobrecarregado"):
+        summarize("t", client, sleep=sem_espera)
+    assert len(client.calls) == 3
+
+
 def test_outro_erro_da_api_nao_repete():
     client = FakeClient([api_error(400)])
     with pytest.raises(SummaryError, match="400"):
