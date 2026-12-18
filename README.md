@@ -17,12 +17,24 @@ Aviso: o texto será enviado ao Gemini (plano gratuito), e o Google pode usar o 
 
 Saída real (trecho). A 1ª execução levou 13 s; a 2ª, 0,7 s, porque o resultado vem do cache.
 
+Com `--modo capitulos` (discurso do Steve Jobs em Stanford, ~15 min):
+
+```text
+> python -m resumidor "https://youtu.be/UF8uR6Z6KLc" --modo capitulos
+[00:07] Introdução e discurso de formatura → https://youtu.be/UF8uR6Z6KLc?t=7
+[00:41] Primeira história: ligar os pontos → https://youtu.be/UF8uR6Z6KLc?t=41
+[02:19] A decisão de largar a faculdade → https://youtu.be/UF8uR6Z6KLc?t=139
+...
+[13:53] Permaneça faminto, permaneça tolo → https://youtu.be/UF8uR6Z6KLc?t=833
+[14:57] Encerramento → https://youtu.be/UF8uR6Z6KLc?t=897
+```
+
 ## O que faz
 
 - Recebe uma **URL do YouTube**, um **texto colado** (`--texto`) ou um **arquivo** (`--arquivo`).
 - Extrai o ID do vídeo e busca a legenda em `pt`, `pt-BR` ou `en`.
-- Resume com o Gemini em 3 formatos, escolhidos com `--modo`: `topicos` (padrão), `flashcards` (perguntas e respostas) ou `plano` (plano de estudo com perguntas de autoavaliação).
-- **Textos longos:** divide em partes, resume cada uma em tópicos e depois resume os resumos (map-reduce). O `--modo` vale só para a etapa final, então flashcards e plano de um vídeo longo são feitos a partir dos resumos parciais, e podem ter menos detalhe do que os de um vídeo curto.
+- Resume com o Gemini em 4 formatos, escolhidos com `--modo`: `topicos` (padrão), `flashcards` (perguntas e respostas), `plano` (plano de estudo com perguntas de autoavaliação) ou `capitulos` (lista de capítulos com links clicáveis `youtu.be/ID?t=...`, só para URL do YouTube).
+- **Textos longos:** divide em partes, resume cada uma em tópicos e depois resume os resumos (map-reduce). Para `flashcards` e `plano`, o `--modo` vale só para a etapa final (podendo ter menos detalhe em vídeos longos); para `capitulos`, todas as fases preservam os marcadores de tempo.
 - **Cache em arquivos JSON** (`.cache/`): não repete chamadas à rede nem ao Gemini.
 - Mensagens de erro claras para legendas desativadas, vídeo sem legenda, IP bloqueado, vídeo indisponível, limite do plano gratuito (429) e modelo sobrecarregado (503).
 
@@ -55,6 +67,7 @@ python -m resumidor --texto "Cole aqui o texto"
 python -m resumidor --arquivo meu_texto.txt
 python -m resumidor "https://youtu.be/ID_DO_VIDEO" --modo flashcards
 python -m resumidor "https://youtu.be/ID_DO_VIDEO" --modo plano
+python -m resumidor "https://youtu.be/ID_DO_VIDEO" --modo capitulos
 python -m resumidor --help
 ```
 
@@ -72,6 +85,7 @@ python -m pytest -q
 | `resumidor/transcript.py` | busca a legenda e traduz os erros da biblioteca em mensagens claras |
 | `resumidor/cache.py` | cache em arquivo JSON, com chave validada |
 | `resumidor/summarize.py` | chamada ao Gemini, com nova tentativa nos erros 429 e 503 |
+| `resumidor/tempos.py` | converte marcadores de tempo em links clicáveis e valida tempos inventados |
 | `resumidor/mapreduce.py` | divide textos longos e resume em duas fases |
 | `resumidor/cli.py` | a linha de comando (Typer) que liga tudo |
 
