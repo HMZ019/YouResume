@@ -119,3 +119,82 @@ def test_texto_grande_demais_e_recusado(falsos, monkeypatch):
     r = rodar("--texto", "x" * 11)
     assert r.exit_code == 1 and "muito longo" in r.output
     assert falsos["resumo"] == []
+
+
+def test_modo_capitulos_recusa_texto_e_arquivo(falsos, tmp_path):
+    arq = tmp_path / "entrada.txt"
+    arq.write_text("texto qualquer", encoding="utf-8")
+    r_texto = rodar("--texto", "oi", "--modo", "capitulos")
+    r_arq = rodar("--arquivo", str(arq), "--modo", "capitulos")
+    assert r_texto.exit_code == 1 and "URL" in r_texto.output
+    assert r_arq.exit_code == 1 and "URL" in r_arq.output
+    assert falsos["resumo"] == []
+
+
+def test_modo_capitulos_busca_com_tempo_e_adiciona_links(monkeypatch, tmp_path):
+    buscas = []
+    monkeypatch.setattr(cli, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(
+        cli,
+        "fetch_transcript",
+        lambda vid, com_tempo=False: buscas.append((vid, com_tempo)) or "[00:00] olá [00:30] fim",
+    )
+    monkeypatch.setattr(cli, "summarize", lambda t, modo="topicos": "[00:00] Introdução\n[00:30] Fim")
+
+    r = rodar(URL, "--modo", "capitulos")
+    assert r.exit_code == 0
+    assert buscas == [(ID, True)]
+    assert f"[00:00] Introdução → https://youtu.be/{ID}?t=0" in r.output
+    assert f"[00:30] Fim → https://youtu.be/{ID}?t=30" in r.output
+
+
+def test_modo_capitulos_usa_cache_de_transcricao_separado(monkeypatch, tmp_path):
+    buscas = []
+    resumos = []
+    monkeypatch.setattr(cli, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(
+        cli,
+        "fetch_transcript",
+        lambda vid, com_tempo=False: buscas.append((vid, com_tempo))
+        or ("[00:00] olá" if com_tempo else "olá"),
+    )
+    monkeypatch.setattr(
+        cli,
+        "summarize",
+        lambda t, modo="topicos": resumos.append(modo) or ("[00:00] Intro" if modo == "capitulos" else "- ok"),
+    )
+
+    assert rodar(URL).exit_code == 0
+    assert rodar(URL, "--modo", "capitulos").exit_code == 0
+    assert rodar(URL, "--modo", "capitulos").exit_code == 0
+    assert buscas == [(ID, False), (ID, True)]
+    assert resumos == ["topicos", "capitulos"]
+
+
+def test_modo_capitulos_usa_capitulos_nas_partes_do_map_reduce(monkeypatch, tmp_path):
+    from resumidor.mapreduce import summarize_long as real_summarize_long
+
+    modos = []
+    monkeypatch.setattr(cli, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(
+        cli,
+        "summarize_long",
+        lambda t, summarize_fn=None, final_fn=None: real_summarize_long(
+            t, summarize_fn=summarize_fn, max_chars=40, final_fn=final_fn
+        ),
+    )
+    monkeypatch.setattr(
+        cli,
+        "fetch_transcript",
+        lambda vid, com_tempo=False: "[00:00] " + ("palavra " * 15) + "[00:30] fim",
+    )
+    monkeypatch.setattr(
+        cli,
+        "summarize",
+        lambda t, modo="topicos": modos.append(modo) or "[00:00] Parte",
+    )
+
+    r = rodar(URL, "--modo", "capitulos")
+    assert r.exit_code == 0
+    assert len(modos) >= 2
+    assert set(modos) == {"capitulos"}
