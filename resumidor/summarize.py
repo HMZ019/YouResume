@@ -25,6 +25,9 @@ INSTRUCOES = {
     "plano": "Crie um plano de estudo em português do Brasil a partir do texto do usuário: "
     "etapas numeradas em ordem lógica, cada uma com o objetivo e o que revisar; "
     "no fim, 3 perguntas de autoavaliação." + _REGRAS,
+    "capitulos": "Crie uma lista de capítulos em português do Brasil a partir do texto do usuário, "
+    "um capítulo por linha, no formato '[mm:ss] Título curto' (ou '[h:mm:ss] Título curto' acima de 1 hora), "
+    "em ordem cronológica, usando somente marcadores de tempo que apareçam exatamente no texto." + _REGRAS,
 }
 
 

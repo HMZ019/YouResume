@@ -44,7 +44,15 @@ def test_devolve_o_resumo_e_usa_modelo_texto_e_instrucao():
     assert "tópicos" in chamada.config.system_instruction
 
 
-@pytest.mark.parametrize("modo, palavra", [("topicos", "tópicos"), ("flashcards", "flashcards"), ("plano", "plano de estudo")])
+@pytest.mark.parametrize(
+    "modo, palavra",
+    [
+        ("topicos", "tópicos"),
+        ("flashcards", "flashcards"),
+        ("plano", "plano de estudo"),
+        ("capitulos", "capítulos"),
+    ],
+)
 def test_cada_modo_tem_sua_instrucao(modo, palavra):
     client = FakeClient(["ok"])
     summarize("t", client, sleep=sem_espera, modo=modo)
@@ -55,11 +63,19 @@ def test_cada_modo_tem_sua_instrucao(modo, palavra):
 
 def test_modos_tem_instrucoes_diferentes():
     instrucoes = set()
-    for modo in ("topicos", "flashcards", "plano"):
+    for modo in ("topicos", "flashcards", "plano", "capitulos"):
         client = FakeClient(["ok"])
         summarize("t", client, sleep=sem_espera, modo=modo)
         instrucoes.add(client.calls[0].config.system_instruction)
-    assert len(instrucoes) == 3
+    assert len(instrucoes) == 4
+
+
+def test_modo_capitulos_instrui_formato_e_marcadores_do_texto():
+    client = FakeClient(["[00:00] Introdução"])
+    summarize("[00:00] olá", client, sleep=sem_espera, modo="capitulos")
+    instrucao = client.calls[0].config.system_instruction
+    assert "[mm:ss]" in instrucao
+    assert "somente" in instrucao.lower() or "apenas" in instrucao.lower()
 
 
 def test_modo_invalido_nao_chama_a_api():
