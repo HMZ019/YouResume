@@ -22,11 +22,15 @@ def split_text(text: str, max_chars: int) -> list[str]:
     return partes
 
 
-def summarize_long(text: str, summarize_fn=summarize, max_chars: int = MAX_CHARS) -> str:
-    """Map-reduce: resume cada parte (map) e depois resume os resumos juntos (reduce)."""
+def summarize_long(text: str, summarize_fn=summarize, max_chars: int = MAX_CHARS, final_fn=None) -> str:
+    """Map-reduce: resume cada parte (map) e depois resume os resumos juntos (reduce).
+
+    final_fn (padrão: summarize_fn) faz só a última chamada, a que gera o texto entregue.
+    """
+    final_fn = final_fn or summarize_fn
     if len(text) <= max_chars:
-        return summarize_fn(text)
+        return final_fn(text)
     combinado = "\n\n".join(summarize_fn(parte) for parte in split_text(text, max_chars))
     if len(combinado) >= len(text):  # resumo não encurtou: evita laço infinito
-        return summarize_fn(combinado)
-    return summarize_long(combinado, summarize_fn, max_chars)
+        return final_fn(combinado)
+    return summarize_long(combinado, summarize_fn, max_chars, final_fn)

@@ -39,6 +39,29 @@ def test_texto_longo_resume_cada_parte_e_depois_junta():
     assert chamadas[-1] == "\n\n".join(f"R{i}" for i in range(1, len(partes) + 1))
 
 
+def test_texto_curto_usa_so_a_funcao_final():
+    parcial, final = [], []
+    resultado = summarize_long("curto", lambda t: parcial.append(t) or "p", max_chars=100, final_fn=lambda t: final.append(t) or "F")
+    assert resultado == "F" and parcial == [] and final == ["curto"]
+
+
+def test_so_a_ultima_chamada_usa_a_funcao_final():
+    parcial, final = [], []
+    partes = split_text(TEXTO, 500)
+    resultado = summarize_long(
+        TEXTO, lambda t: parcial.append(t) or "p", max_chars=500, final_fn=lambda t: final.append(t) or "F"
+    )
+    assert resultado == "F"
+    assert parcial == partes
+    assert final == ["\n\n".join(["p"] * len(partes))]
+
+
+def test_final_fn_tambem_vale_quando_o_resumo_nao_encurta():
+    final = []
+    summarize_long(TEXTO, lambda t: t, max_chars=100, final_fn=lambda t: final.append(t) or "F")
+    assert len(final) == 1
+
+
 def test_resumos_ainda_longos_sao_resumidos_em_mais_um_nivel():
     chamadas = []
 

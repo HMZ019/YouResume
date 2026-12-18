@@ -16,7 +16,7 @@ def falsos(monkeypatch, tmp_path):
     chamadas = {"busca": [], "resumo": []}
     monkeypatch.setattr(cli, "CACHE_DIR", tmp_path)
     monkeypatch.setattr(cli, "fetch_transcript", lambda vid: chamadas["busca"].append(vid) or "transcrição do vídeo")
-    monkeypatch.setattr(cli, "summarize_long", lambda t: chamadas["resumo"].append(t) or "- resumo")
+    monkeypatch.setattr(cli, "summarize_long", lambda t, final_fn=None: chamadas["resumo"].append(t) or "- resumo")
     return chamadas
 
 
@@ -59,6 +59,26 @@ def test_segunda_vez_usa_o_cache_e_nao_avisa_de_novo(falsos):
     assert "dados pessoais" in primeira.output and "dados pessoais" not in segunda.output
 
 
+@pytest.mark.parametrize("args, esperado", [(["--texto", "oi"], "topicos"), (["--texto", "oi", "--modo", "flashcards"], "flashcards")])
+def test_modo_chega_ate_o_resumidor(falsos, monkeypatch, args, esperado):
+    modos = []
+    monkeypatch.setattr(cli, "summarize", lambda t, modo: modos.append(modo) or "- ok")
+    monkeypatch.setattr(cli, "summarize_long", lambda t, final_fn=None: final_fn(t))
+    r = rodar(*args)
+    assert r.exit_code == 0 and modos == [esperado]
+
+
+def test_mesmo_texto_em_outro_modo_nao_reaproveita_o_cache(falsos):
+    rodar("--texto", "oi")
+    rodar("--texto", "oi", "--modo", "plano")
+    assert len(falsos["resumo"]) == 2
+
+
+def test_modo_desconhecido_e_recusado(falsos):
+    r = rodar("--texto", "oi", "--modo", "xyz")
+    assert r.exit_code != 0 and falsos["resumo"] == []
+
+
 @pytest.mark.parametrize("args", [[], [URL, "--texto", "x"], ["--texto", "x", "--arquivo", "y.txt"]])
 def test_exige_exatamente_uma_entrada(falsos, args):
     r = rodar(*args)
@@ -81,7 +101,7 @@ def test_erro_de_transcricao_aparece_sem_traceback(falsos, monkeypatch):
 
 
 def test_erro_de_resumo_aparece_sem_traceback(falsos, monkeypatch):
-    def falha(t):
+    def falha(t, final_fn=None):
         raise SummaryError("modelo sobrecarregado")
 
     monkeypatch.setattr(cli, "summarize_long", falha)

@@ -21,8 +21,8 @@ Saída real (trecho). A 1ª execução levou 13 s; a 2ª, 0,7 s, porque o result
 
 - Recebe uma **URL do YouTube**, um **texto colado** (`--texto`) ou um **arquivo** (`--arquivo`).
 - Extrai o ID do vídeo e busca a legenda em `pt`, `pt-BR` ou `en`.
-- Resume em tópicos com o Gemini.
-- **Textos longos:** divide em partes, resume cada uma e depois resume os resumos (map-reduce).
+- Resume com o Gemini em 3 formatos, escolhidos com `--modo`: `topicos` (padrão), `flashcards` (perguntas e respostas) ou `plano` (plano de estudo com perguntas de autoavaliação).
+- **Textos longos:** divide em partes, resume cada uma em tópicos e depois resume os resumos (map-reduce). O `--modo` vale só para a etapa final, então flashcards e plano de um vídeo longo são feitos a partir dos resumos parciais, e podem ter menos detalhe do que os de um vídeo curto.
 - **Cache em arquivos JSON** (`.cache/`): não repete chamadas à rede nem ao Gemini.
 - Mensagens de erro claras para legendas desativadas, vídeo sem legenda, IP bloqueado, vídeo indisponível, limite do plano gratuito (429) e modelo sobrecarregado (503).
 
@@ -53,6 +53,8 @@ Usando:
 python -m resumidor "https://youtu.be/ID_DO_VIDEO"
 python -m resumidor --texto "Cole aqui o texto"
 python -m resumidor --arquivo meu_texto.txt
+python -m resumidor "https://youtu.be/ID_DO_VIDEO" --modo flashcards
+python -m resumidor "https://youtu.be/ID_DO_VIDEO" --modo plano
 python -m resumidor --help
 ```
 

@@ -1,5 +1,6 @@
 import hashlib
 import os
+from enum import Enum
 from pathlib import Path
 from typing import Annotated
 
@@ -7,7 +8,7 @@ import typer
 
 from resumidor.cache import CACHE_DIR, cached
 from resumidor.mapreduce import summarize_long
-from resumidor.summarize import SummaryError
+from resumidor.summarize import INSTRUCOES, SummaryError, summarize
 from resumidor.transcript import TranscriptError, fetch_transcript
 from resumidor.video_id import extract_video_id
 
@@ -26,9 +27,12 @@ def _erro(msg: str):
     raise typer.Exit(code=1)
 
 
-def _resumir(texto: str) -> str:
+Modo = Enum("Modo", {m: m for m in INSTRUCOES}, type=str)  # topicos, flashcards, plano
+
+
+def _resumir(texto: str, modo: str) -> str:
     typer.secho(AVISO, fg=typer.colors.YELLOW, err=True)
-    return summarize_long(texto)
+    return summarize_long(texto, final_fn=lambda t: summarize(t, modo=modo))
 
 
 @app.command()
@@ -36,6 +40,7 @@ def resumir(
     entrada: Annotated[str | None, typer.Argument(help="URL de um vídeo do YouTube.")] = None,
     texto: Annotated[str | None, typer.Option(help="Texto colado para resumir.")] = None,
     arquivo: Annotated[Path | None, typer.Option(help="Arquivo .txt (UTF-8) para resumir.")] = None,
+    modo: Annotated[Modo, typer.Option(help="Formato da saída.")] = Modo.topicos,
 ):
     """Resume um vídeo do YouTube, um texto ou um arquivo em tópicos."""
     if sum(x is not None for x in (entrada, texto, arquivo)) != 1:
@@ -51,9 +56,9 @@ def resumir(
                 raise ValueError(f"Não consegui ler o arquivo ({type(e).__name__}).") from None
         if len(texto) > MAX_CHARS_ENTRADA:
             raise ValueError(f"Texto muito longo ({len(texto)} caracteres; o máximo é {MAX_CHARS_ENTRADA}).")
-        # a chave inclui o modelo: trocar GEMINI_MODEL gera um resumo novo
-        chave = hashlib.sha256(f"{os.getenv('GEMINI_MODEL', '')}\n{texto}".encode()).hexdigest()
-        resumo = cached(chave, lambda: _resumir(texto), CACHE_DIR)
+        # a chave inclui modelo e modo: trocar qualquer um gera um resultado novo
+        chave = hashlib.sha256(f"{os.getenv('GEMINI_MODEL', '')}\n{modo.value}\n{texto}".encode()).hexdigest()
+        resumo = cached(chave, lambda: _resumir(texto, modo.value), CACHE_DIR)
     except (ValueError, TranscriptError, SummaryError) as e:
         _erro(str(e))
     typer.echo(resumo)
